@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>N-Link Inverse Kinematics Solver</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: Segoe UI, Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(to bottom, #E6F2FF 0%, #B8D4F1 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: linear-gradient(to bottom, #FFFFFF 0%, #E5F2FF 100%);
+            border: 1px solid #99BBE8;
+            border-radius: 8px 8px 0 0;
+            padding: 25px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .header h1 {
+            color: #003366;
+            font-size: 32px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            text-shadow: 1px 1px 0px rgba(255, 255, 255, 0.8);
+        }
+
+        .header p {
+            color: #336699;
+            font-size: 14px;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 280px 1fr 320px;
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .panel {
+            background: linear-gradient(to bottom, #FFFFFF 0%, #F5F9FF 100%);
+            border: 1px solid #99BBE8;
+            border-radius: 6px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+
+        .panel-header {
+            background: linear-gradient(to bottom, #E8F0F8 0%, #D0E4F7 100%);
+            border-bottom: 1px solid #99BBE8;
+            padding: 12px 15px;
+            border-radius: 6px 6px 0 0;
+            font-weight: 600;
+            color: #003366;
+            font-size: 15px;
+        }
+
+        .panel-content {
+            padding: 20px;
+        }
+
+        .control-group {
+            margin-bottom: 20px;
+        }
+
+        .control-group label {
+            display: block;
+            color: #333;
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 6px;
+        }
+
+        input[type="number"], select {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ABADB3;
+            border-radius: 3px;
+            font-size: 14px;
+            background: white;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 6px;
+            background: #D0E4F7;
+            border-radius: 3px;
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            width: 16px;
+            height: 16px;
+            background: linear-gradient(to bottom, #4A9EE0 0%, #2776B8 100%);
+            border: 1px solid #1E5A8A;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+
+        .value-display {
+            display: inline-block;
+            background: #E8F4FF;
+            padding: 4px 10px;
+            border-radius: 3px;
+            font-weight: 600;
+            color: #003366;
+            font-size: 13px;
+            min-width: 60px;
+            text-align: center;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(to bottom, #FFFFFF 0%, #E5F2FF 50%, #D0E4F7 100%);
+            border: 1px solid #4A9EE0;
+            border-radius: 4px;
+            color: #003366;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            transition: all 0.2s;
+        }
+
+        button:hover {
+            background: linear-gradient(to bottom, #E5F2FF 0%, #D0E4F7 50%, #B8D4F1 100%);
+        }
+
+        button:active {
+            box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.2);
+        }
+
+        canvas {
+            display: block;
+            background: white;
+            border: 1px solid #ABADB3;
+            border-radius: 4px;
+            cursor: crosshair;
+        }
+
+        .info-box {
+            background: #FFF9E6;
+            border: 1px solid #FFD966;
+            border-radius: 4px;
+            padding: 12px;
+            font-size: 12px;
+            color: #665500;
+            line-height: 1.5;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 3px;
+            font-weight: 600;
+            font-size: 12px;
+        }
+
+        .status-ready {
+            background: #E8F4FF;
+            color: #0066CC;
+            border: 1px solid #99BBE8;
+        }
+
+        .status-solving {
+            background: #FFF9E6;
+            color: #996600;
+            border: 1px solid #FFD966;
+        }
+
+        .status-solved {
+            background: #E6FFE6;
+            color: #006600;
+            border: 1px solid #99E699;
+        }
+
+        .equation-box {
+            background: #F0F8FF;
+            border: 2px solid #4A9EE0;
+            border-radius: 4px;
+            padding: 15px;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            color: #003366;
+            margin-bottom: 15px;
+            line-height: 1.8;
+        }
+
+        .coord-display {
+            background: white;
+            border: 1px solid #ABADB3;
+            border-radius: 3px;
+            padding: 10px;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            margin-bottom: 12px;
+        }
+
+        .angles-list {
+            max-height: 200px;
+            overflow-y: auto;
+            background: white;
+            border: 1px solid #ABADB3;
+            border-radius: 3px;
+            padding: 10px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+        }
+
+        .footer {
+            background: linear-gradient(to bottom, #FFFFFF 0%, #E5F2FF 100%);
+            border: 1px solid #99BBE8;
+            border-radius: 0 0 8px 8px;
+            padding: 20px;
+            margin-top: 15px;
+            text-align: center;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .footer-title {
+            color: #003366;
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .footer-info {
+            color: #336699;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        hr {
+            border: none;
+            border-top: 1px solid #D0E4F7;
+            margin: 15px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <h1>N-Link Inverse Kinematics Solver</h1>
+            <p>Cyclic Coordinate Descent (CCD) Algorithm - Interactive Simulation</p>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Left Panel - Controls -->
+            <div class="panel">
+                <div class="panel-header">Control Panel</div>
+                <div class="panel-content">
+                    <div class="control-group">
+                        <label>Number of Links:</label>
+                        <input type="number" id="linkCount" value="3" min="1" max="10">
+                    </div>
+
+                    <div class="control-group">
+                        <label>Link Length (px): <span class="value-display" id="linkLengthValue">60</span></label>
+                        <input type="range" id="linkLengthSlider" min="20" max="100" step="5" value="60">
+                    </div>
+
+                    <div class="control-group">
+                        <label>Max Iterations/Frame: <span class="value-display" id="iterValue">10</span></label>
+                        <input type="range" id="iterSlider" min="1" max="50" step="1" value="10">
+                    </div>
+
+                    <div class="control-group">
+                        <label>Tolerance (px): <span class="value-display" id="toleranceValue">1.0</span></label>
+                        <input type="range" id="toleranceSlider" min="0.5" max="10" step="0.5" value="1.0">
+                    </div>
+
+                    <div class="control-group">
+                        <label>Length Unit:</label>
+                        <select id="unitSelect">
+                            <option value="px">Pixels (px)</option>
+                            <option value="m">Meters (m)</option>
+                            <option value="cm">Centimeters (cm)</option>
+                            <option value="in">Inches (in)</option>
+                        </select>
+                    </div>
+
+                    <button id="resetBtn">Reset Arm</button>
+
+                    <hr>
+
+                    <div class="info-box">
+                        <strong>Instructions:</strong><br>
+                        Click anywhere on the canvas to set a target point. The arm will automatically solve to reach it using the CCD algorithm.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Center Panel - Visualization -->
+            <div class="panel">
+                <div class="panel-header">Robotic Arm Visualization</div>
+                <div class="panel-content" style="display: flex; justify-content: center; align-items: center;">
+                    <canvas id="kinematicsCanvas" width="600" height="600"></canvas>
+                </div>
+            </div>
+
+            <!-- Right Panel - Data -->
+            <div class="panel">
+                <div class="panel-header">Forward Kinematics</div>
+                <div class="panel-content">
+                    <div class="equation-box">
+                        x<sub>i+1</sub> = x<sub>i</sub> + L<sub>i</sub> · cos(θ<sub>n</sub>)<br>
+                        y<sub>i+1</sub> = y<sub>i</sub> + L<sub>i</sub> · sin(θ<sub>n</sub>)
+                    </div>
+
+                    <div class="control-group">
+                        <label>Status:</label>
+                        <span class="status-indicator status-ready" id="statusIndicator">READY</span>
+                    </div>
+
+                    <div class="control-group">
+                        <label>Distance Error:</label>
+                        <div class="coord-display" id="distanceError">N/A</div>
+                    </div>
+
+                    <div class="control-group">
+                        <label>Total Arm Reach:</label>
+                        <div class="coord-display"><span id="armReach">180</span></div>
+                    </div>
+
+                    <hr>
+
+                    <div class="control-group">
+                        <label>Target Position (x, y):</label>
+                        <div class="coord-display" id="targetCoords">N/A</div>
+                    </div>
+
+                    <div class="control-group">
+                        <label>End-Effector Position (x, y):</label>
+                        <div class="coord-display" id="actualCoords">0.00, 0.00</div>
+                    </div>
+
+                    <hr>
+
+                    <div class="control-group">
+                        <label>Solution (Joint Angles):</label>
+                        <div class="angles-list" id="anglesList">
+                            No solution yet
+                        </div>
+                    </div>
+
+                    <hr>
+
+                    <div class="control-group">
+                        <label>Joint Coordinates:</label>
+                        <div class="angles-list" id="jointCoordsList">
+                            No data yet
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="footer">
+            <div class="footer-title">N-Link Inverse Kinematics Solver</div>
+            <div class="footer-info">
+                 by <strong>Eros Hama</strong><br>
+                Salahddin University<br>
+                College of Engineering - Mechanical and Mechatronics Department
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('kinematicsCanvas');
+        const ctx = canvas.getContext('2d');
+        const linkCountInput = document.getElementById('linkCount');
+        const targetOutput = document.getElementById('targetCoords');
+        const actualOutput = document.getElementById('actualCoords');
+        const errorOutput = document.getElementById('distanceError');
+        const statusIndicator = document.getElementById('statusIndicator');
+        const anglesOutput = document.getElementById('anglesList');
+        const jointCoordsOutput = document.getElementById('jointCoordsList');
+        const unitSelect = document.getElementById('unitSelect');
+
+        const CANVAS_W = canvas.width;
+        const CANVAS_H = canvas.height;
+        const ORIGIN_X = CANVAS_W / 2;
+        const ORIGIN_Y = CANVAS_H / 2;
+
+        let LINK_LENGTH = 60;
+        let TOLERANCE = 1.0;
+        let MAX_ITERATIONS = 10;
+        let currentUnit = 'px';
+        let armLinks = [];
+        let target = null;
+        let isSolving = false;
+
+        // Unit conversion factors (pixels to unit)
+        const UNIT_CONVERSIONS = {
+            'px': 1,
+            'm': 0.001,      // 1000 px = 1 meter
+            'cm': 0.1,       // 10 px = 1 cm
+            'in': 0.03937    // 25.4 px = 1 inch
+        };
+
+        function convertUnit(pixels, unit) {
+            return (pixels * UNIT_CONVERSIONS[unit]).toFixed(4);
+        }
+
+        function getUnitLabel() {
+            return currentUnit;
+        }
+
+        function initArm(N) {
+            const count = Math.max(1, Math.min(10, N));
+            linkCountInput.value = count;
+            armLinks = [];
+            
+            for (let i = 0; i < count; i++) {
+                armLinks.push({ angle: 0, length: LINK_LENGTH });
+            }
+            
+            target = null;
+            isSolving = false;
+            updateStatus('ready');
+            const reach = convertUnit(count * LINK_LENGTH, currentUnit);
+            const unit = getUnitLabel();
+            document.getElementById('armReach').textContent = `${reach} ${unit}`;
+            updateJointCoordinates();
+        }
+
+        function updateStatus(status) {
+            statusIndicator.className = 'status-indicator';
+            if (status === 'ready') {
+                statusIndicator.classList.add('status-ready');
+                statusIndicator.textContent = 'READY';
+            } else if (status === 'solving') {
+                statusIndicator.classList.add('status-solving');
+                statusIndicator.textContent = 'SOLVING...';
+            } else if (status === 'solved') {
+                statusIndicator.classList.add('status-solved');
+                statusIndicator.textContent = 'SOLVED';
+            }
+        }
+
+        function getJointPositions() {
+            const positions = [{ x: ORIGIN_X, y: ORIGIN_Y }];
+            let currentX = ORIGIN_X;
+            let currentY = ORIGIN_Y;
+            let cumulativeAngle = 0;
+
+            for (let i = 0; i < armLinks.length; i++) {
+                const link = armLinks[i];
+                cumulativeAngle += link.angle;
+                currentX += link.length * Math.cos(cumulativeAngle);
+                currentY += link.length * Math.sin(cumulativeAngle);
+                positions.push({ x: currentX, y: currentY });
+            }
+            return positions;
+        }
+
+        function solveCCD(jointPositions) {
+            const endEffector = jointPositions[jointPositions.length - 1];
+            let errorDistance = Math.hypot(endEffector.x - target.x, endEffector.y - target.y);
+
+            if (errorDistance < TOLERANCE) {
+                isSolving = false;
+                updateStatus('solved');
+                return errorDistance;
+            }
+
+            for (let i = armLinks.length - 1; i >= 0; i--) {
+                const joint = jointPositions[i];
+                const end = jointPositions[jointPositions.length - 1];
+
+                const V1x = end.x - joint.x;
+                const V1y = end.y - joint.y;
+                const V2x = target.x - joint.x;
+                const V2y = target.y - joint.y;
+
+                let rotationAngle = Math.atan2(V1x * V2y - V1y * V2x, V1x * V2x + V1y * V2y);
+                armLinks[i].angle += rotationAngle;
+
+                jointPositions = getJointPositions();
+                
+                errorDistance = Math.hypot(jointPositions[jointPositions.length - 1].x - target.x, 
+                                          jointPositions[jointPositions.length - 1].y - target.y);
+                if (errorDistance < TOLERANCE) {
+                    isSolving = false;
+                    updateStatus('solved');
+                    return errorDistance;
+                }
+            }
+
+            return errorDistance;
+        }
+
+        function updateJointCoordinates() {
+            const jointPositions = getJointPositions();
+            const unit = getUnitLabel();
+            let coordsHTML = '<strong>Joint Positions:</strong><br>';
+            
+            for (let i = 0; i < jointPositions.length; i++) {
+                const x = convertUnit(jointPositions[i].x - ORIGIN_X, currentUnit);
+                const y = convertUnit(ORIGIN_Y - jointPositions[i].y, currentUnit);
+                
+                if (i === 0) {
+                    coordsHTML += `Base: (${x}, ${y}) ${unit}<br>`;
+                } else if (i === jointPositions.length - 1) {
+                    coordsHTML += `End-Effector: (${x}, ${y}) ${unit}<br>`;
+                } else {
+                    coordsHTML += `Joint ${i}: (${x}, ${y}) ${unit}<br>`;
+                }
+            }
+            
+            jointCoordsOutput.innerHTML = coordsHTML;
+        }
+
+        function drawSimulation(jointPositions) {
+            ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+
+            // Grid
+            ctx.strokeStyle = '#F0F0F0';
+            ctx.lineWidth = 1;
+            for (let i = 0; i <= 12; i++) {
+                const x = i * CANVAS_W / 12;
+                const y = i * CANVAS_H / 12;
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, CANVAS_H);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(CANVAS_W, y);
+                ctx.stroke();
+            }
+
+            // Axes
+            ctx.strokeStyle = '#D0E4F7';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(0, ORIGIN_Y);
+            ctx.lineTo(CANVAS_W, ORIGIN_Y);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(ORIGIN_X, 0);
+            ctx.lineTo(ORIGIN_X, CANVAS_H);
+            ctx.stroke();
+
+            // Workspace circle
+            ctx.strokeStyle = '#E8F4FF';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(ORIGIN_X, ORIGIN_Y, armLinks.length * LINK_LENGTH, 0, 2 * Math.PI);
+            ctx.stroke();
+
+            // Target
+            if (target) {
+                ctx.fillStyle = '#4CAF50';
+                ctx.beginPath();
+                ctx.arc(target.x, target.y, 10, 0, 2 * Math.PI);
+                ctx.fill();
+                
+                ctx.strokeStyle = '#4CAF50';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([4, 4]);
+                ctx.beginPath();
+                ctx.arc(target.x, target.y, TOLERANCE + 5, 0, 2 * Math.PI);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+
+            // Arm links
+            for (let i = 0; i < armLinks.length; i++) {
+                const base = jointPositions[i];
+                const end = jointPositions[i + 1];
+
+                // Link shadow
+                ctx.strokeStyle = 'rgba(0, 0, 0, 0.1)';
+                ctx.lineWidth = 10;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(base.x + 2, base.y + 2);
+                ctx.lineTo(end.x + 2, end.y + 2);
+                ctx.stroke();
+
+                // Link
+                const gradient = ctx.createLinearGradient(base.x, base.y, end.x, end.y);
+                gradient.addColorStop(0, '#FF6B6B');
+                gradient.addColorStop(1, '#FF4757');
+                ctx.strokeStyle = gradient;
+                ctx.lineWidth = 8;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(base.x, base.y);
+                ctx.lineTo(end.x, end.y);
+                ctx.stroke();
+
+                // Joint
+                ctx.fillStyle = (i === armLinks.length - 1) ? '#2196F3' : '#333333';
+                ctx.beginPath();
+                ctx.arc(end.x, end.y, 8, 0, 2 * Math.PI);
+                ctx.fill();
+                
+                ctx.strokeStyle = 'white';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(end.x, end.y, 8, 0, 2 * Math.PI);
+                ctx.stroke();
+            }
+
+            // Base
+            ctx.fillStyle = '#333333';
+            ctx.beginPath();
+            ctx.arc(ORIGIN_X, ORIGIN_Y, 12, 0, 2 * Math.PI);
+            ctx.fill();
+            
+            ctx.strokeStyle = 'white';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(ORIGIN_X, ORIGIN_Y, 12, 0, 2 * Math.PI);
+            ctx.stroke();
+
+            // Update displays
+            const endEffector = jointPositions[jointPositions.length - 1];
+            const x = convertUnit(endEffector.x - ORIGIN_X, currentUnit);
+            const y = convertUnit(ORIGIN_Y - endEffector.y, currentUnit);
+            const unit = getUnitLabel();
+            actualOutput.textContent = `(${x}, ${y}) ${unit}`;
+
+            if (target) {
+                const targetX = convertUnit(target.x - ORIGIN_X, currentUnit);
+                const targetY = convertUnit(ORIGIN_Y - target.y, currentUnit);
+                targetOutput.textContent = `(${targetX}, ${targetY}) ${unit}`;
+            }
+
+            // Update angles with equation form
+            let anglesHTML = '';
+            if (target && !isSolving) {
+                anglesHTML = '<strong>Solution:</strong><br>';
+            }
+            for (let i = 0; i < armLinks.length; i++) {
+                const deg = (armLinks[i].angle * 180 / Math.PI).toFixed(2);
+                const rad = armLinks[i].angle.toFixed(4);
+                anglesHTML += `θ<sub>${i}</sub> = ${deg}° (${rad} rad)<br>`;
+            }
+            anglesOutput.innerHTML = anglesHTML || 'No solution yet';
+
+            // Update joint coordinates
+            updateJointCoordinates();
+        }
+
+        let lastError = Infinity;
+
+        function gameLoop() {
+            let jointPositions = getJointPositions();
+
+            if (target && isSolving) {
+                updateStatus('solving');
+                
+                for (let iter = 0; iter < MAX_ITERATIONS; iter++) {
+                    lastError = solveCCD(jointPositions);
+                    jointPositions = getJointPositions();
+                    if (!isSolving) break;
+                }
+                const convertedError = convertUnit(lastError, currentUnit);
+                const unit = getUnitLabel();
+                errorOutput.textContent = `${convertedError} ${unit}`;
+            } else if (target) {
+                const endEffector = jointPositions[jointPositions.length - 1];
+                lastError = Math.hypot(endEffector.x - target.x, endEffector.y - target.y);
+                const convertedError = convertUnit(lastError, currentUnit);
+                const unit = getUnitLabel();
+                errorOutput.textContent = `${convertedError} ${unit}`;
+            }
+
+            drawSimulation(jointPositions);
+            requestAnimationFrame(gameLoop);
+        }
+
+        canvas.addEventListener('mousedown', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left;
+            const mouseY = e.clientY - rect.top;
+
+            target = { x: mouseX, y: mouseY };
+
+            const armReach = armLinks.length * LINK_LENGTH;
+            const distFromOrigin = Math.hypot(mouseX - ORIGIN_X, mouseY - ORIGIN_Y);
+
+            if (distFromOrigin > armReach + TOLERANCE) {
+                const scale = armReach / distFromOrigin;
+                const dx = mouseX - ORIGIN_X;
+                const dy = mouseY - ORIGIN_Y;
+                target.x = ORIGIN_X + dx * scale;
+                target.y = ORIGIN_Y + dy * scale;
+                isSolving = true;
+            } else {
+                isSolving = true;
+            }
+        });
+
+        linkCountInput.addEventListener('change', (e) => {
+            initArm(parseInt(e.target.value));
+        });
+
+        document.getElementById('linkLengthSlider').addEventListener('input', (e) => {
+            LINK_LENGTH = parseFloat(e.target.value);
+            document.getElementById('linkLengthValue').textContent = LINK_LENGTH;
+            for (let i = 0; i < armLinks.length; i++) {
+                armLinks[i].length = LINK_LENGTH;
+            }
+            const reach = convertUnit(armLinks.length * LINK_LENGTH, currentUnit);
+            const unit = getUnitLabel();
+            document.getElementById('armReach').textContent = `${reach} ${unit}`;
+        });
+
+        document.getElementById('iterSlider').addEventListener('input', (e) => {
+            MAX_ITERATIONS = parseInt(e.target.value);
+            document.getElementById('iterValue').textContent = MAX_ITERATIONS;
+        });
+
+        document.getElementById('toleranceSlider').addEventListener('input', (e) => {
+            TOLERANCE = parseFloat(e.target.value);
+            document.getElementById('toleranceValue').textContent = TOLERANCE.toFixed(1);
+        });
+
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            initArm(parseInt(linkCountInput.value));
+        });
+
+        unitSelect.addEventListener('change', (e) => {
+            currentUnit = e.target.value;
+            const unit = getUnitLabel();
+            
+            // Update arm reach display
+            const reach = convertUnit(armLinks.length * LINK_LENGTH, currentUnit);
+            document.getElementById('armReach').textContent = `${reach} ${unit}`;
+            
+            // Update all coordinates
+            updateJointCoordinates();
+        });
+
+        initArm(parseInt(linkCountInput.value));
+        gameLoop();
+    </script>
+</body>
+</html>
